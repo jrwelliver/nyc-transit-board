@@ -1,0 +1,146 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NYC Transit Board</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #0f1115; color: #eef1f5; }
+    main { max-width: 740px; margin: 0 auto; padding: 20px 16px 48px; }
+    header, .row { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    .pills { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+    button { background: #1c212b; color: #eef1f5; border: 1px solid #2f3747; border-radius: 999px; padding: 8px 14px; cursor: pointer; font: inherit; font-size: 0.92rem; }
+    button.active { background: #eef1f5; color: #0f1115; border-color: #eef1f5; font-weight: 600; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.small { padding: 4px 10px; font-size: 0.82rem; }
+    .board-card { background: #161a22; border: 1px solid #262d3b; border-radius: 16px; padding: 6px 16px; }
+    .leg { padding: 14px 0; border-top: 1px solid #2d3545; }
+    .leg:first-child { border-top: none; }
+    .leg-title { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: #8b95a7; margin-bottom: 8px; }
+    .option { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; }
+    .option-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .badge { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; height: 32px; padding: 0 8px; border-radius: 999px; background: #263042; font-weight: 700; font-size: 0.95rem; flex-shrink: 0; }
+    .badge.bus { border-radius: 8px; background: #1f3a52; }
+    .mins { font-size: 1.05rem; font-weight: 600; white-space: nowrap; }
+    .muted { color: #9aa4b5; font-size: 0.88rem; }
+    .drawer { background: #141820; border: 1px solid #334057; border-radius: 14px; padding: 16px; margin: 16px 0; }
+    .section { border-top: 1px solid #252c3a; margin-top: 14px; padding-top: 14px; }
+    label { display: block; margin-top: 10px; font-size: 0.88rem; color: #c7d0df; }
+    input, select { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; border-radius: 8px; border: 1px solid #323c4e; background: #0f1115; color: #eef1f5; font: inherit; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .checks { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+    .checks label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+    .checks input { width: auto; margin: 0; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; background: #1c212b; border: 1px solid #2f3747; border-radius: 999px; padding: 4px 10px; font-size: 0.85rem; }
+    .hidden { display: none; }
+    .error { color: #ff8a8a; font-size: 0.88rem; margin-top: 8px; }
+    .leg-box { background: #10141b; border: 1px solid #252c3a; border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1 style="margin:0;font-size:1.35rem;">NYC Transit Board</h1>
+        <div id="status" class="muted">Ready</div>
+      </div>
+      <div class="row">
+        <span id="count" class="muted">Saved stops: 0 / 20</span>
+        <button id="toggle-setup" type="button">Setup</button>
+      </div>
+    </header>
+
+    <div id="course-pills" class="pills"></div>
+
+    <section id="setup" class="drawer hidden">
+      <div class="row">
+        <strong>1. Locations</strong>
+      </div>
+      <div id="places-list" class="pills" style="margin:8px 0;"></div>
+      <div class="row" style="justify-content:flex-start;">
+        <input id="new-place" type="text" placeholder="Add location (e.g. Gym)" style="max-width:240px;margin:0;" />
+        <button id="add-place-btn" type="button">+ Add</button>
+      </div>
+
+      <div class="section">
+        <div class="row">
+          <strong>2. Courses</strong>
+        </div>
+        <div id="courses-list" style="margin-top:8px;"></div>
+        <div class="grid2" style="margin-top:10px;">
+          <label>From
+            <select id="course-from"></select>
+          </label>
+          <label>To
+            <select id="course-to"></select>
+          </label>
+        </div>
+        <div class="row" style="margin-top:10px;justify-content:flex-start;">
+          <button id="add-course-btn" type="button">+ Create course</button>
+        </div>
+        <div id="course-error" class="error"></div>
+      </div>
+
+      <div class="section">
+        <div class="row">
+          <strong>3. Edit active course</strong>
+          <button id="add-leg-btn" type="button" class="small">+ Add leg</button>
+        </div>
+        <div id="active-course-name" class="muted" style="margin-top:4px;"></div>
+        <div id="leg-editor"></div>
+        <div id="cap-note" class="error hidden">Reached the 20-stop limit. Remove an option to add another.</div>
+      </div>
+
+      <form id="stop-form" class="section hidden">
+        <strong id="form-heading">Add option</strong>
+        <div class="pills" style="margin:10px 0 4px;">
+          <button id="mode-subway" type="button" class="active">Subway</button>
+          <button id="mode-bus" type="button">Bus</button>
+        </div>
+
+        <div id="subway-fields">
+          <label>Search station
+            <input id="station-search" type="text" placeholder="125 St, 7, 1..." />
+          </label>
+          <label>Station
+            <select id="station-select"></select>
+          </label>
+          <label>Platform destination
+            <select id="platform-select"></select>
+          </label>
+          <label>Lines (check which ones to show)</label>
+          <div id="line-checks" class="checks"></div>
+        </div>
+
+        <div id="bus-fields" class="hidden">
+          <label>Bus route
+            <input id="bus-route" type="text" placeholder="M11 or Q28" />
+          </label>
+          <label>Terminal direction
+            <select id="bus-dir"></select>
+          </label>
+          <label>Stop
+            <select id="bus-stop"></select>
+          </label>
+        </div>
+
+        <label>Display name
+          <input id="stop-label" type="text" />
+        </label>
+        <label>Short note (e.g. Transferring from A)
+          <input id="stop-sub" type="text" />
+        </label>
+
+        <div id="form-error" class="error"></div>
+        <div class="row" style="margin-top:12px;justify-content:flex-start;">
+          <button type="submit" class="active">Save to leg</button>
+          <button id="cancel-form" type="button">Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="board" class="board-card"></section>
+  </main>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
