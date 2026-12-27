@@ -43,19 +43,15 @@ function buildSubway(dir) {
   const routeShort = new Map(routes.map((r) => [r.route_id, r.route_short_name || r.route_id]));
 
   const tripInfo = new Map();
-  const sampleTrips = new Map();
-  for (const t of trips) {
-    const line = routeShort.get(t.route_id) || t.route_id;
-    tripInfo.set(t.trip_id, { line, headsign: t.trip_headsign || "" });
-    const key = `${line}|${t.direction_id}`;
-    if (!sampleTrips.has(key)) sampleTrips.set(key, t.trip_id);
-  }
-  const wantedTripIds = new Set(sampleTrips.values());
+     for (const t of trips) {
+       const line = routeShort.get(t.route_id) || t.route_id;
+       tripInfo.set(t.trip_id, { line, headsign: t.trip_headsign || "" });
+     }
 
-  const stationMap = new Map();
-  for (const st of stopTimes) {
-    if (!wantedTripIds.has(st.trip_id)) continue;
-    const info = tripInfo.get(st.trip_id);
+     const stationMap = new Map();
+     for (const st of stopTimes) {
+       const info = tripInfo.get(st.trip_id);
+       if (!info) continue;
     const stopId = st.stop_id;
     const parentId = parentByStop.get(stopId) || stopId;
 
@@ -159,3 +155,4 @@ const buses = buildBuses(busDirs);
 const out = `export const SUBWAY_STATIONS = ${JSON.stringify(subway)};\n\nexport const BUS_ROUTES = ${JSON.stringify(buses)};\n`;
 fs.writeFileSync(path.join("public", "catalog.js"), out, "utf8");
 console.log(`Wrote ${subway.length} subway stations and ${Object.keys(buses).length} bus routes to public/catalog.js`);
+

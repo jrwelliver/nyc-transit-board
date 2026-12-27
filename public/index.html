@@ -36,6 +36,53 @@
     .error { color: #ff8a8a; font-size: 0.88rem; margin-top: 8px; }
     .leg-box { background: #10141b; border: 1px solid #252c3a; border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
   </style>
+<style id="wizard-styles">
+  .wizard-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.12);
+  }
+  .wizard-tab {
+    flex: 1;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.04);
+    color: rgba(255,255,255,0.7);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+  }
+  .wizard-tab.active {
+    background: #ffffff;
+    color: #0f172a;
+    border-color: #ffffff;
+  }
+  .wizard-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255,255,255,0.12);
+  }
+  .btn-primary {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #ffffff !important;
+    font-weight: 600;
+  }
+  .quick-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0 10px;
+  }
+</style>
 </head>
 <body>
   <main>
@@ -142,5 +189,7 @@
     <section id="board" class="board-card"></section>
   </main>
   <script type="module" src="/app.js"></script>
+<script src="/wizard.js"></script>
 </body>
 </html>
+
