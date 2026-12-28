@@ -1208,3 +1208,43 @@
     startPairing();
   }
 })();
+
+// Hide "+ Add leg" (and its bottom row wrapper) on "1. Add Places" and "2. Add Trips"
+(function () {
+  function syncAddLegVisibility() {
+    const setup = document.getElementById("setup");
+    if (!setup) return;
+
+    const onStep3 = Array.from(setup.querySelectorAll("button")).some(
+      (b) => /^\+\s*option$/i.test((b.textContent || "").trim()) && b.offsetParent !== null
+    );
+
+    const row = document.getElementById("add-leg-bottom-row");
+    if (row) {
+      row.style.display = onStep3 ? "flex" : "none";
+    }
+
+    const addLegBtn = Array.from(setup.querySelectorAll("button")).find(
+      (b) => /^\+\s*add leg$/i.test((b.textContent || "").trim())
+    );
+    if (addLegBtn) {
+      addLegBtn.style.display = onStep3 ? "inline-flex" : "none";
+    }
+  }
+
+  function startSync() {
+    syncAddLegVisibility();
+    document.addEventListener("click", () => setTimeout(syncAddLegVisibility, 60));
+    const setup = document.getElementById("setup");
+    if (setup) {
+      const obs = new MutationObserver(() => setTimeout(syncAddLegVisibility, 40));
+      obs.observe(setup, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", startSync);
+  } else {
+    startSync();
+  }
+})();
