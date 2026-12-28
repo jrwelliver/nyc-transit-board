@@ -1122,3 +1122,89 @@
   }
 })();
 
+
+// Make "+ Add leg" green and place "Done — View Live Board" right next to it on Step 3
+(function () {
+  if (!document.getElementById("add-leg-done-row-styles")) {
+    const style = document.createElement("style");
+    style.id = "add-leg-done-row-styles";
+    style.textContent = `
+      .add-leg-green {
+        background: #22c55e !important;
+        color: #052e16 !important;
+        border: 1px solid #22c55e !important;
+        font-weight: 800 !important;
+        box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.22) !important;
+      }
+      .add-leg-green:hover {
+        background: #16a34a !important;
+      }
+      #add-leg-bottom-row {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 8px !important;
+        margin: 10px 0 6px !important;
+        width: 100% !important;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  let cachedDoneBtn = null;
+
+  function pairAddLegAndDone() {
+    const setup = document.getElementById("setup");
+    if (!setup) return;
+
+    const addLegBtn = Array.from(setup.querySelectorAll("button")).find(
+      (b) => /^\+\s*add leg$/i.test((b.textContent || "").trim())
+    );
+    let doneBtn = Array.from(setup.querySelectorAll("button")).find(
+      (b) => /done\s*[—-]\s*view live board/i.test((b.textContent || "").trim())
+    );
+
+    if (doneBtn) cachedDoneBtn = doneBtn;
+    else if (cachedDoneBtn) doneBtn = cachedDoneBtn;
+
+    const row = document.getElementById("add-leg-bottom-row");
+    const onStep3 = !!(
+      row &&
+      Array.from(setup.querySelectorAll("button")).some(
+        (b) => /^\+\s*option$/i.test((b.textContent || "").trim()) && b.offsetParent !== null
+      )
+    );
+
+    if (addLegBtn) {
+      addLegBtn.classList.add("add-leg-green");
+    }
+
+    if (onStep3 && row && doneBtn) {
+      if (doneBtn.parentElement !== row) {
+        row.appendChild(doneBtn);
+      }
+    } else if (!onStep3 && doneBtn) {
+      // Return "Done — View Live Board" to .wizard-nav when leaving Step 3
+      const nav = setup.querySelector(".wizard-nav");
+      if (nav && doneBtn.parentElement !== nav) {
+        nav.appendChild(doneBtn);
+      }
+    }
+  }
+
+  function startPairing() {
+    pairAddLegAndDone();
+    document.addEventListener("click", () => setTimeout(pairAddLegAndDone, 90));
+    const setup = document.getElementById("setup");
+    if (setup) {
+      const obs = new MutationObserver(() => setTimeout(pairAddLegAndDone, 50));
+      obs.observe(setup, { childList: true, subtree: true });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", startPairing);
+  } else {
+    startPairing();
+  }
+})();
