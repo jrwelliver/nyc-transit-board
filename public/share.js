@@ -73,7 +73,6 @@
   function getActiveCourse(state) {
     if (!state || !Array.isArray(state.courses) || state.courses.length === 0) return null;
 
-    // 1. Check the highlighted pill directly (white / light background)
     const activePill = Array.from(document.querySelectorAll("button")).find((b) => {
       const txt = (b.textContent || "").trim();
       if (!txt.includes("→") || txt.includes("Next") || txt.includes("Back") || txt.includes("Copied")) return false;
@@ -86,13 +85,11 @@
       if (byPill) return byPill;
     }
 
-    // 2. Last tapped/clicked pill
     if (lastTappedLabel) {
       const byTap = findCourseByLabel(state, lastTappedLabel);
       if (byTap) return byTap;
     }
 
-    // 3. Explicit activeCourseId
     if (state.activeCourseId) {
       const byId = state.courses.find((c) => c.id === state.activeCourseId);
       if (byId) return byId;
@@ -101,11 +98,13 @@
     return state.courses[0];
   }
 
-  function checkForImport() {
-    const hash = window.location.hash;
+  function importFromHash(rawHash) {
+    const clean = (rawHash || "").trim();
+    const courseIdx = clean.indexOf(COURSE_PREFIX);
+    const boardIdx = clean.indexOf(BOARD_PREFIX);
 
-    if (hash.startsWith(COURSE_PREFIX)) {
-      const encoded = hash.slice(COURSE_PREFIX.length);
+    if (courseIdx !== -1) {
+      const encoded = clean.slice(courseIdx + COURSE_PREFIX.length);
       try {
         const payload = decodeData(encoded);
         if (!payload || !payload.course) return false;
@@ -147,13 +146,12 @@
         return true;
       } catch {
         alert("Sorry, that shared trip link looks incomplete or corrupted.");
-        history.replaceState(null, "", window.location.pathname + window.location.search);
         return false;
       }
     }
 
-    if (hash.startsWith(BOARD_PREFIX)) {
-      const encoded = hash.slice(BOARD_PREFIX.length);
+    if (boardIdx !== -1) {
+      const encoded = clean.slice(boardIdx + BOARD_PREFIX.length);
       try {
         const payload = decodeData(encoded);
         if (!payload || typeof payload !== "object") return false;
@@ -174,11 +172,19 @@
         return true;
       } catch {
         alert("Sorry, that shared board link looks incomplete or corrupted.");
-        history.replaceState(null, "", window.location.pathname + window.location.search);
         return false;
       }
     }
 
+    alert("That doesn't look like a valid Share Board or Share This Trip link.");
+    return false;
+  }
+
+  function checkForImport() {
+    const hash = window.location.hash;
+    if (hash.startsWith(COURSE_PREFIX) || hash.startsWith(BOARD_PREFIX)) {
+      return importFromHash(hash);
+    }
     return false;
   }
 
@@ -247,8 +253,23 @@
       copyLink(url, boardBtn, "Board link copied!");
     });
 
+    const importBtn = document.createElement("button");
+    importBtn.id = "import-link-btn";
+    importBtn.type = "button";
+    importBtn.textContent = "Import Link";
+    importBtn.style.cssText = btnStyle;
+
+    importBtn.addEventListener("click", () => {
+      const pasted = window.prompt(
+        "Paste a Share Board or Share This Trip link here:"
+      );
+      if (!pasted) return;
+      importFromHash(pasted);
+    });
+
     wrap.appendChild(courseBtn);
     wrap.appendChild(boardBtn);
+    wrap.appendChild(importBtn);
 
     const nav = setup.querySelector(".wizard-nav");
     if (nav) {
