@@ -3,36 +3,41 @@
   const BOARD_PREFIX = "#share=";
   const COURSE_PREFIX = "#share-course=";
 
-  let lastClickedCourseLabel = null;
+  let lastTappedLabel = null;
 
-  function normalizeArrow(str) {
-    return (str || "").replace(/\s+/g, " ").replace(/->/g, "→").trim();
+  function norm(str) {
+    return (str || "").replace(/\s+/g, " ").replace(/->/g, "→").trim().toLowerCase();
   }
 
-  function getCoursePlaceIds(c) {
+  function getPlaceIds(c) {
     if (!c) return { fromId: "", toId: "" };
-    const fromId = c.fromId || c.from || (typeof c.id === "string" && c.id.includes("->") ? c.id.split("->")[0] : "");
-    const toId = c.toId || c.to || (typeof c.id === "string" && c.id.includes("->") ? c.id.split("->")[1] : "");
-    return { fromId: String(fromId).trim(), toId: String(toId).trim() };
+    if (c.fromId || c.toId) return { fromId: String(c.fromId || ""), toId: String(c.toId || "") };
+    if (c.from || c.to) return { fromId: String(c.from || ""), toId: String(c.to || "") };
+    if (typeof c.id === "string" && c.id.includes("->")) {
+      const [a, b] = c.id.split("->");
+      return { fromId: a.trim(), toId: b.trim() };
+    }
+    return { fromId: "", toId: "" };
   }
 
   function getCourseLabel(state, c) {
     const placeMap = new Map((state.places || []).map((p) => [p.id, p.name]));
-    const { fromId, toId } = getCoursePlaceIds(c);
-    const fromName = placeMap.get(fromId) || fromId || "Start";
-    const toName = placeMap.get(toId) || toId || "End";
+    const { fromId, toId } = getPlaceIds(c);
+    const fromName = placeMap.get(fromId) || fromId.replace(/-[a-z0-9]+$/i, "") || "Start";
+    const toName = placeMap.get(toId) || toId.replace(/-[a-z0-9]+$/i, "") || "End";
     return `${fromName} → ${toName}`;
   }
 
-  // Track whichever course pill the user clicks directly
-  document.addEventListener("click", (e) => {
+  function recordTap(e) {
     const btn = e.target.closest("button");
     if (!btn) return;
-    const txt = normalizeArrow(btn.textContent);
+    const txt = (btn.textContent || "").trim();
     if (txt.includes("→") && !txt.includes("Next") && !txt.includes("Back") && !txt.includes("Copied")) {
-      lastClickedCourseLabel = txt;
+      lastTappedLabel = txt;
     }
-  }, true);
+  }
+  document.addEventListener("pointerdown", recordTap, true);
+  document.addEventListener("click", recordTap, true);
 
   function encodeData(obj) {
     const json = JSON.stringify(obj);
@@ -61,36 +66,33 @@
 
   function findCourseByLabel(state, label) {
     if (!label || !state || !Array.isArray(state.courses)) return null;
-    const target = normalizeArrow(label).toLowerCase();
-    return state.courses.find((c) => {
-      const courseLabel = normalizeArrow(getCourseLabel(state, c)).toLowerCase();
-      if (courseLabel === target) return true;
-      const { fromId, toId } = getCoursePlaceIds(c);
-      return normalizeArrow(`${fromId} → ${toId}`).toLowerCase() === target;
-    }) || null;
+    const target = norm(label);
+    return state.courses.find((c) => norm(getCourseLabel(state, c)) === target) || null;
   }
 
   function getActiveCourse(state) {
     if (!state || !Array.isArray(state.courses) || state.courses.length === 0) return null;
 
-    // 1. Check the exact active course label shown inside Setup Step 3 (e.g. "Home → Work")
-    const setup = document.getElementById("setup");
-    if (setup) {
-      const labelEl = Array.from(setup.querySelectorAll("div, p, span, strong"))
-        .find((el) => el.children.length === 0 && (el.textContent || "").includes("→") && !el.closest("button"));
-      if (labelEl) {
-        const bySetupText = findCourseByLabel(state, labelEl.textContent);
-        if (bySetupText) return bySetupText;
-      }
+    // 1. Check the highlighted pill directly (white / light background)
+    const activePill = Array.from(document.querySelectorAll("button")).find((b) => {
+      const txt = (b.textContent || "").trim();
+      if (!txt.includes("→") || txt.includes("Next") || txt.includes("Back") || txt.includes("Copied")) return false;
+      if (b.classList.contains("active") || b.getAttribute("aria-pressed") === "true") return true;
+      const bg = getComputedStyle(b).backgroundColor;
+      return bg === "rgb(255, 255, 255)" || bg === "rgb(248, 250, 252)" || bg === "rgb(241, 245, 249)";
+    });
+    if (activePill) {
+      const byPill = findCourseByLabel(state, activePill.textContent);
+      if (byPill) return byPill;
     }
 
-    // 2. Use the exact pill the user clicked most recently
-    if (lastClickedCourseLabel) {
-      const byClick = findCourseByLabel(state, lastClickedCourseLabel);
-      if (byClick) return byClick;
+    // 2. Last tapped/clicked pill
+    if (lastTappedLabel) {
+      const byTap = findCourseByLabel(state, lastTappedLabel);
+      if (byTap) return byTap;
     }
 
-    // 3. Fallback to explicit activeCourseId in state
+    // 3. Explicit activeCourseId
     if (state.activeCourseId) {
       const byId = state.courses.find((c) => c.id === state.activeCourseId);
       if (byId) return byId;
@@ -99,7 +101,6 @@
     return state.courses[0];
   }
 
-  // 1. Auto-import if opened with #share=... or #share-course=...
   function checkForImport() {
     const hash = window.location.hash;
 
@@ -110,8 +111,7 @@
         if (!payload || !payload.course) return false;
 
         const placesList = Array.isArray(payload.places) ? payload.places : [];
-        const tempState = { places: placesList };
-        const label = getCourseLabel(tempState, payload.course);
+        const label = getCourseLabel({ places: placesList }, payload.course);
 
         const ok = window.confirm(
           `Add "${label}" to your NYC Transit Board?\n\nYour existing places and trips will stay untouched.`
@@ -121,12 +121,7 @@
           return false;
         }
 
-        let state = loadState() || {
-          version: 1,
-          maxStops: 20,
-          places: [],
-          courses: [],
-        };
+        let state = loadState() || { version: 1, maxStops: 20, places: [], courses: [] };
         state.places = Array.isArray(state.places) ? state.places : [];
         state.courses = Array.isArray(state.courses) ? state.courses : [];
 
@@ -172,9 +167,7 @@
         }
 
         localStorage.clear();
-        Object.entries(payload).forEach(([k, v]) => {
-          localStorage.setItem(k, v);
-        });
+        Object.entries(payload).forEach(([k, v]) => localStorage.setItem(k, v));
 
         history.replaceState(null, "", window.location.pathname + window.location.search);
         window.location.reload();
@@ -225,7 +218,7 @@
         return;
       }
       const label = getCourseLabel(state, course);
-      const { fromId, toId } = getCoursePlaceIds(course);
+      const { fromId, toId } = getPlaceIds(course);
       const neededIds = new Set([fromId, toId].filter(Boolean));
       const places = (state.places || []).filter((p) => neededIds.has(p.id));
       const encoded = encodeData({ course, places });
