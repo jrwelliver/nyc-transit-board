@@ -561,49 +561,57 @@
   }
 })();
 
-// Move "+ Add leg" button down below the last Leg card (natural top-to-bottom flow)
+// Move "+ Add leg" button down below the last Leg card (re-render & mobile safe)
 (function () {
+  let cachedAddLegBtn = null;
+
   function relocateAddLegButton() {
     const setup = document.getElementById("setup");
     if (!setup) return;
 
-    const addLegBtn = Array.from(setup.querySelectorAll("button")).find(
+    // Find "+ Add leg" button inside #setup, or reuse cached reference if a re-render detached it
+    let addLegBtn = Array.from(setup.querySelectorAll("button")).find(
       (b) => /^\+\s*add leg$/i.test((b.textContent || "").trim())
     );
-    if (!addLegBtn || addLegBtn.offsetParent === null) return;
+    if (addLegBtn) {
+      cachedAddLegBtn = addLegBtn;
+    } else if (cachedAddLegBtn) {
+      addLegBtn = cachedAddLegBtn;
+    } else {
+      return;
+    }
 
-    // Find all Leg cards by locating their "+ Option" buttons
+    // Only show when we're on Step 3 (where "+ Option" buttons are visible)
     const optionBtns = Array.from(setup.querySelectorAll("button")).filter(
       (b) => /^\+\s*option$/i.test((b.textContent || "").trim()) && b.offsetParent !== null
     );
     if (optionBtns.length === 0) return;
 
     const lastOptBtn = optionBtns[optionBtns.length - 1];
+
+    // Walk up from the last "+ Option" button to the top-level Leg card
     let lastLegCard = lastOptBtn;
-    while (
-      lastLegCard &&
-      lastLegCard.parentElement &&
-      lastLegCard.parentElement.id !== "setup" &&
-      !lastLegCard.parentElement.classList.contains("legs-list")
-    ) {
-      // Stop at the card container that wraps the leg header & its saved options
-      const hasLegTitle = /\bleg\s+\d+\b/i.test(lastLegCard.textContent || "");
-      const parentHasMultipleLegs =
-        (lastLegCard.parentElement.textContent || "").match(/\bleg\s+\d+\b/gi)?.length > 1;
-      if (hasLegTitle && parentHasMultipleLegs) break;
-      if (hasLegTitle && lastLegCard.parentElement.children.length > 2) break;
-      lastLegCard = lastLegCard.parentElement;
+    while (lastLegCard && lastLegCard.parentElement && lastLegCard.parentElement.id !== "setup") {
+      const parent = lastLegCard.parentElement;
+      // Stop when the parent contains multiple legs, or the nearby finder, or wizard nav
+      const hasNearby = !!parent.querySelector("#nearby-finder");
+      const hasNav = !!parent.querySelector(".wizard-nav");
+      const legCount = (parent.textContent || "").match(/\bleg\s+\d+\b/gi)?.length || 0;
+      if (hasNearby || hasNav || (legCount > optionBtns.length) || parent === setup) break;
+      lastLegCard = parent;
     }
 
     if (!lastLegCard || !lastLegCard.parentNode) return;
 
-    // Create a clean full-width row wrapper for "+ Add leg"
     let wrap = document.getElementById("add-leg-bottom-row");
     if (!wrap) {
       wrap = document.createElement("div");
       wrap.id = "add-leg-bottom-row";
-      wrap.style.cssText = "display:flex;justify-content:flex-start;margin:8px 0 4px;";
+      wrap.style.cssText = "display:flex;justify-content:flex-start;margin:10px 0 6px;width:100%;";
     }
+
+    addLegBtn.style.display = "inline-flex";
+    addLegBtn.style.visibility = "visible";
 
     if (addLegBtn.parentElement !== wrap) {
       wrap.appendChild(addLegBtn);
@@ -630,7 +638,6 @@
     startRelocate();
   }
 })();
-
 // Highlight the "Platform destination" field on Subway with the same green border + "Choose direction" note
 (function () {
   function applyPlatformDirHint() {
@@ -1114,3 +1121,4 @@
     startWatch();
   }
 })();
+
